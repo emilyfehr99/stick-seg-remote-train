@@ -114,14 +114,21 @@ def mask_to_yolo_seg_polys(mask: np.ndarray, min_area: int = 20) -> list[list[fl
 
 def parse_labels(lab_path: Path):
     sticks, others = [], []
-    if not lab_path.exists():
+    if not lab_path.exists() or lab_path.name.startswith("._"):
         return sticks, others
-    for line in lab_path.read_text().splitlines():
+    try:
+        text = lab_path.read_text(encoding="utf-8", errors="ignore")
+    except OSError:
+        return sticks, others
+    for line in text.splitlines():
         parts = line.split()
         if len(parts) < 5:
             continue
-        cls = int(float(parts[0]))
-        box = tuple(map(float, parts[1:5]))
+        try:
+            cls = int(float(parts[0]))
+            box = tuple(map(float, parts[1:5]))
+        except ValueError:
+            continue
         if cls == STICK_CLS:
             sticks.append(box)
         else:
@@ -147,7 +154,11 @@ def load_sam():
 def bootstrap_split(sam, src_img: Path, src_lab: Path, dst_img: Path, dst_lab: Path, hardneg_budget: int):
     dst_img.mkdir(parents=True, exist_ok=True)
     dst_lab.mkdir(parents=True, exist_ok=True)
-    paths = sorted(p for p in src_img.glob("*") if p.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp"})
+    paths = sorted(
+        p
+        for p in src_img.glob("*")
+        if p.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp"} and not p.name.startswith("._")
+    )
     n_img = n_stick = n_drop = n_hard = 0
     hardneg_candidates = []
 
